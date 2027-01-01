@@ -1,22 +1,50 @@
-"""Verbatim transcript of one audio file with faster-whisper (MIT).
+"""Verbatim transcript of one audio/video file with faster-whisper (MIT).
 
-Usage: python transcribe.py <audio file> <language: en|de|uk|ru>
+Usage: python transcribe.py <file> <language: en|de|uk|ru>
 Prints the text to stdout. The model runs locally on the company server.
-Model size via env PORTAL_WHISPER_MODEL (default "small"); model folder via PORTAL_WHISPER_DIR.
+
+Audio is unpacked by a SEPARATE ffmpeg program (LGPL build, replaceable file),
+not by a library inside this program. Any format ffmpeg reads works
+(call recordings, mp3 from a voice recorder, video).
+
+Settings (environment):
+  PORTAL_FFMPEG         path to ffmpeg(.exe), default "ffmpeg" from PATH
+  PORTAL_WHISPER_MODEL  model name or folder, default "small"
+  PORTAL_WHISPER_DIR    folder with downloaded models
+  PORTAL_WHISPER_DEVICE auto | cpu | cuda
 """
 import os
+import subprocess
 import sys
 
-from faster_whisper import WhisperModel
+import types
+
+import numpy as np
+
+# faster-whisper imports PyAV at start but uses it only to unpack files, which we do with
+# the separate ffmpeg program. A placeholder lets it start without PyAV (and its bundled FFmpeg).
+sys.modules.setdefault("av", types.ModuleType("av"))
+from faster_whisper import WhisperModel  # noqa: E402
+
+SAMPLE_RATE = 16000  # what Whisper works with anyway
+
+
+def load_audio(path: str) -> np.ndarray:
+    """Unpack any file into 16 kHz mono with the external ffmpeg program."""
+    cmd = [os.environ.get("PORTAL_FFMPEG", "ffmpeg"), "-nostdin", "-loglevel", "error",
+           "-i", path, "-vn", "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "s16le", "-"]
+    pcm = subprocess.run(cmd, capture_output=True, check=True).stdout
+    return np.frombuffer(pcm, np.int16).astype(np.float32) / 32768.0
 
 
 def main() -> int:
     if len(sys.argv) != 3:
         print(__doc__, file=sys.stderr)
         return 2
-    audio, lang = sys.argv[1], sys.argv[2]
+    path, lang = sys.argv[1], sys.argv[2]
     if lang not in {"en", "de", "uk", "ru"}:
         lang = None  # let the model detect it
+    audio = load_audio(path)
     model = WhisperModel(
         os.environ.get("PORTAL_WHISPER_MODEL", "small"),
         device=os.environ.get("PORTAL_WHISPER_DEVICE", "auto"),
