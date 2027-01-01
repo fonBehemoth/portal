@@ -40,8 +40,8 @@ async function startApp(user) {
   if (user.language && user.language !== current) { await setLanguage(user.language); fillLanguageSelects(); }
   $('#login-view').hidden = true; $('#app-view').hidden = false;
   $('#me-name').textContent = user.name;
-  (await api.users()).forEach(u => state.users.set(u.id, u));
-  (await api.chats()).forEach(c => state.chats.set(c.id, c));
+  ((await api.users()) || []).forEach(u => state.users.set(u.id, u));
+  ((await api.chats()) || []).forEach(c => state.chats.set(c.id, c));
   renderChatList();
   state.stopLive = api.connectLive(onEvent, (online) => { $('#offline').hidden = online; if (online && state.active) openChat(state.active); });
 }
@@ -64,7 +64,7 @@ async function openChat(id) {
   $('#empty').hidden = true; $('#chat-pane').hidden = false;
   $('#chat-title').textContent = state.chats.get(id)?.title || '';
   $('#messages').replaceChildren();
-  try { (await api.history(id)).forEach(addMessage); } catch (e) { alertBox(errorText(e)); }
+  try { ((await api.history(id)) || []).forEach(addMessage); } catch (e) { alertBox(errorText(e)); }
 }
 
 function nameOf(id) { return id === state.me.id ? t('you') : (state.users.get(id)?.name || '#' + id); }

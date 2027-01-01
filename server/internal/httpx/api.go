@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -114,6 +115,9 @@ func (a *API) authed(fn authedFn) http.HandlerFunc {
 // ---- helpers ----
 
 func writeJSON(w http.ResponseWriter, v any) {
+	if rv := reflect.ValueOf(v); rv.Kind() == reflect.Slice && rv.IsNil() {
+		v = []any{} // empty list is sent as [] (not null), clients can always loop over it
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(v)
 }
