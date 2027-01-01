@@ -147,6 +147,7 @@ $('#call-btn').onclick = async () => {
 callEl.querySelector('.mic').onclick = () => state.call?.toggleMic();
 callEl.querySelector('.cam').onclick = () => state.call?.toggleCam();
 callEl.querySelector('.blur').onclick = () => state.call?.toggleBlur();
+callEl.querySelector('.hidebg').onclick = () => state.call?.toggleHideBackground();
 callEl.querySelector('.rec').onclick = () => state.call?.toggleRecording().catch(e => alertBox(errorText(e)));
 callEl.querySelector('.leave').onclick = () => state.call?.leave();
 

@@ -8,6 +8,8 @@ const ASSETS = {
   tasksVisionFileSet: new URL('../vendor/mediapipe/wasm', import.meta.url).href,
   modelAssetPath: new URL('../vendor/mediapipe/selfie_segmenter.tflite', import.meta.url).href,
 };
+const PLAIN_BG = new URL('../vendor/mediapipe/background-plain.png', import.meta.url).href;
+const MAX_BLUR = 64; // the library's strongest blur
 
 export class Call {
   constructor(chatId, el, onEnd) {
@@ -68,16 +70,23 @@ export class Call {
   }
 
   async toggleMic() { const lp = this.room.localParticipant; await lp.setMicrophoneEnabled(!lp.isMicrophoneEnabled); this.refreshButtons(); }
-  async toggleCam() { const lp = this.room.localParticipant; await lp.setCameraEnabled(!lp.isCameraEnabled); this.blur = null; this.refreshButtons(); }
+  async toggleCam() { const lp = this.room.localParticipant; await lp.setCameraEnabled(!lp.isCameraEnabled); this.blur = null; this.bgMode = 'off'; this.refreshButtons(); }
 
-  async toggleBlur() {
+  // mode: 'blur' (strong blur) or 'hide' (background fully replaced by a plain picture)
+  async setBackground(mode) {
     if (!supportsBackgroundProcessors()) { alertBox(t('blur_unsupported')); return; }
     const pub = this.room.localParticipant.getTrackPublication(Track.Source.Camera);
     if (!pub?.track) return;
-    if (this.blur) { await pub.track.stopProcessor(); this.blur = null; }
-    else { this.blur = BackgroundProcessor({ mode: 'background-blur', blurRadius: 40, assetPaths: ASSETS }); await pub.track.setProcessor(this.blur); }
+    const next = this.bgMode === mode ? 'off' : mode;
+    const opts = next === 'blur' ? { mode: 'background-blur', blurRadius: MAX_BLUR }
+      : next === 'hide' ? { mode: 'virtual-background', imagePath: PLAIN_BG } : { mode: 'disabled' };
+    if (!this.blur) { this.blur = BackgroundProcessor({ ...opts, assetPaths: ASSETS }); await pub.track.setProcessor(this.blur); }
+    else await this.blur.switchTo(opts);
+    this.bgMode = next;
     this.refreshButtons();
   }
+  toggleBlur() { return this.setBackground('blur'); }
+  toggleHideBackground() { return this.setBackground('hide'); }
 
   async toggleRecording() {
     if (!this.recorder.active) {
@@ -102,7 +111,8 @@ export class Call {
     const set = (sel, key) => { const b = this.el.querySelector(sel); b.dataset.i18n = key; b.textContent = t(key); };
     set('.mic', lp.isMicrophoneEnabled ? 'mic_off' : 'mic_on');
     set('.cam', lp.isCameraEnabled ? 'cam_off' : 'cam_on');
-    set('.blur', this.blur ? 'blur_off' : 'blur_on');
+    set('.blur', this.bgMode === 'blur' ? 'blur_off' : 'blur_on');
+    set('.hidebg', this.bgMode === 'hide' ? 'hide_bg_off' : 'hide_bg_on');
     set('.rec', this.recorder.active ? 'record_stop' : 'record_start');
   }
 
