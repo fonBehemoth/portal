@@ -108,12 +108,12 @@ $('#send-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = $('#text').value.trim();
   if (!text || !state.active) return;
-  try { await api.send(state.active, text); $('#text').value = ''; } catch (err) { alertBox(errorText(err)); }
+  try { addMessage(await api.send(state.active, text)); $('#text').value = ''; } catch (err) { alertBox(errorText(err)); }
 });
 
 $('#file-input').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
-  if (f && state.active) { try { await api.upload(state.active, f); } catch (err) { alertBox(errorText(err)); } }
+  if (f && state.active) { try { addMessage(await api.upload(state.active, f)); } catch (err) { alertBox(errorText(err)); } }
 });
 
 // ---- new chat ----

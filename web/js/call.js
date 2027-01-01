@@ -75,7 +75,7 @@ export class Call {
     const pub = this.room.localParticipant.getTrackPublication(Track.Source.Camera);
     if (!pub?.track) return;
     if (this.blur) { await pub.track.stopProcessor(); this.blur = null; }
-    else { this.blur = BackgroundProcessor({ mode: 'background-blur', blurRadius: 12, assetPaths: ASSETS }); await pub.track.setProcessor(this.blur); }
+    else { this.blur = BackgroundProcessor({ mode: 'background-blur', blurRadius: 40, assetPaths: ASSETS }); await pub.track.setProcessor(this.blur); }
     this.refreshButtons();
   }
 
