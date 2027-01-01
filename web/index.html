@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Portal</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0F89F6">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="toast" class="toast" hidden></div>
+
+<section id="login-view" class="login" hidden>
+  <form id="login-form" class="card">
+    <h1 data-i18n="app_name"></h1>
+    <h2 data-i18n="login_title"></h2>
+    <label><span data-i18n="login"></span><input name="login" autocomplete="username" required maxlength="64"></label>
+    <label><span data-i18n="password"></span><input name="password" type="password" autocomplete="current-password" required maxlength="200"></label>
+    <p class="error" id="login-error"></p>
+    <button type="submit" data-i18n="sign_in"></button>
+    <select class="lang-select" aria-label="Language"></select>
+  </form>
+</section>
+
+<section id="app-view" class="app" hidden>
+  <aside class="sidebar">
+    <header>
+      <strong data-i18n="app_name"></strong>
+      <select class="lang-select" aria-label="Language"></select>
+    </header>
+    <div class="me"><span id="me-name"></span> <button id="logout" class="link" data-i18n="sign_out"></button></div>
+    <h3 data-i18n="chats"></h3>
+    <ul id="chat-list"></ul>
+    <button id="new-chat-btn" data-i18n="new_chat"></button>
+    <p id="offline" class="offline" hidden data-i18n="offline"></p>
+  </aside>
+
+  <main class="chat">
+    <p id="empty" class="empty" data-i18n="no_chat_selected"></p>
+    <div id="chat-pane" hidden>
+      <header class="chat-head">
+        <h2 id="chat-title"></h2>
+        <button id="call-btn" data-i18n="join_call"></button>
+      </header>
+      <div id="rec-banner" class="rec-banner" hidden data-i18n="recording_banner"></div>
+      <section id="call" class="call" hidden>
+        <div class="tiles"></div>
+        <div class="controls">
+          <span class="count"></span>
+          <button class="mic"></button><button class="cam"></button><button class="blur"></button>
+          <button class="rec"></button><button class="leave danger" data-i18n="leave_call"></button>
+        </div>
+      </section>
+      <ol id="messages" class="messages"></ol>
+      <form id="send-form" class="send">
+        <label class="attach" data-i18n-title="attach">📎<input type="file" id="file-input" hidden></label>
+        <input id="text" autocomplete="off" maxlength="8000" data-i18n-ph="message_placeholder">
+        <button type="submit" data-i18n="send"></button>
+      </form>
+    </div>
+  </main>
+</section>
+
+<dialog id="new-chat">
+  <form method="dialog" id="new-chat-form">
+    <h3 data-i18n="new_chat"></h3>
+    <label><span data-i18n="chat_title"></span><input name="title" required maxlength="200"></label>
+    <fieldset><legend data-i18n="members"></legend><div id="user-picks"></div></fieldset>
+    <menu><button value="cancel" formnovalidate data-i18n="cancel"></button><button value="ok" data-i18n="create"></button></menu>
+  </form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

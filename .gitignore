@@ -1,0 +1,6 @@
+data/
+bin/
+*.exe
+/server/portal
+node_modules/
+__pycache__/

@@ -1,0 +1,11 @@
+# LiveKit (Apache-2.0) for the trial. The secret is NOT here: it is passed via LIVEKIT_KEYS at start
+# (see start-windows.bat / start-linux.sh), which read it from data/livekit.secret.
+port: 7880
+rtc:
+  tcp_port: 7881
+  # one UDP port per participant is needed: keep the range wide (100 ports was too few in the load test)
+  port_range_start: 50000
+  port_range_end: 60000
+  use_external_ip: false
+logging:
+  level: warn
