@@ -22,6 +22,7 @@ import (
 	"portal/internal/chat"
 	"portal/internal/docx"
 	"portal/internal/files"
+	"portal/internal/live"
 	"portal/internal/recording"
 )
 
@@ -31,6 +32,7 @@ type API struct {
 	Files     *files.Service
 	Calls     *calls.Service
 	Recording *recording.Service
+	Live      *live.Service
 	Audit     audit.Journal
 	Origins   []string // allowed WebSocket origins; empty = same host only
 	rl        rateLimiter
@@ -54,6 +56,10 @@ func (a *API) Routes(static http.Handler) http.Handler {
 	m.HandleFunc("POST /api/chats/{id}/transcribe/{file}", a.authed(a.transcribe))
 	m.HandleFunc("POST /api/chats/{id}/transcribe-call", a.authed(a.transcribeCall))
 	m.HandleFunc("GET /api/messages/{id}/transcript.docx", a.authed(a.transcriptDocx))
+	m.HandleFunc("GET /api/chats/{id}/live", a.authed(a.liveGet))
+	m.HandleFunc("POST /api/chats/{id}/live", a.authed(a.liveSet))
+	m.HandleFunc("POST /api/chats/{id}/live/audio", a.authed(a.liveAudio))
+	m.HandleFunc("GET /api/chats/{id}/live/{session}/protocol.docx", a.authed(a.liveProtocol))
 	m.HandleFunc("GET /api/search", a.authed(a.search))
 	m.HandleFunc("GET /api/ws", a.ws)
 	m.Handle("/", static)
@@ -135,6 +141,14 @@ func writeErr(w http.ResponseWriter, code int, msg string) {
 func fail(w http.ResponseWriter, err error) {
 	if errors.Is(err, recording.ErrAlreadyRecording) {
 		writeErr(w, http.StatusConflict, "already_recording")
+		return
+	}
+	if errors.Is(err, live.ErrNotActive) {
+		writeErr(w, http.StatusConflict, "live_off")
+		return
+	}
+	if errors.Is(err, live.ErrBusy) {
+		writeErr(w, http.StatusTooManyRequests, "busy")
 		return
 	}
 	if errors.Is(err, chat.ErrForbidden) {
@@ -486,4 +500,76 @@ func (a *API) transcribeCall(w http.ResponseWriter, r *http.Request, u auth.User
 		return
 	}
 	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// ---- live translation ----
+
+func (a *API) liveGet(w http.ResponseWriter, r *http.Request, u auth.User) {
+	id, on := a.Live.Active(u.ID, pathID(r, "id"))
+	writeJSON(w, map[string]any{"on": on, "session": id})
+}
+
+func (a *API) liveSet(w http.ResponseWriter, r *http.Request, u auth.User) {
+	var in struct{ On bool }
+	if readJSON(r, &in) != nil {
+		writeErr(w, 400, "bad_request")
+		return
+	}
+	id, err := a.Live.State(u.ID, pathID(r, "id"), in.On)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, map[string]any{"on": in.On, "session": id})
+}
+
+// liveAudio: body = raw PCM 16 kHz mono s16le of the caller's own microphone, at most 15 s.
+func (a *API) liveAudio(w http.ResponseWriter, r *http.Request, u auth.User) {
+	const max = 16000 * 2 * 15
+	b, err := io.ReadAll(io.LimitReader(r.Body, max+1))
+	if err != nil || len(b) == 0 || len(b) > max || len(b)%2 != 0 {
+		writeErr(w, 400, "bad_request")
+		return
+	}
+	if err := a.Live.Chunk(u.ID, pathID(r, "id"), b); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+func (a *API) liveProtocol(w http.ResponseWriter, r *http.Request, u auth.User) {
+	sess := r.PathValue("session")
+	if len(sess) != 16 {
+		writeErr(w, 400, "bad_request")
+		return
+	}
+	lang := r.URL.Query().Get("lang")
+	if !langs[lang] {
+		lang = u.Language
+	}
+	caps, err := a.Live.Protocol(u.ID, pathID(r, "id"), sess, lang)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	var lines []string
+	var last string
+	for _, c := range caps {
+		if c.Speaker == last && len(lines) > 0 {
+			lines[len(lines)-1] += " " + c.Text
+			continue
+		}
+		last = c.Speaker
+		lines = append(lines, c.Speaker+": "+c.Text)
+	}
+	title := map[string]string{"en": "Meeting protocol", "de": "Besprechungsprotokoll", "uk": "Протокол зустрічі", "ru": "Протокол встречи"}[lang]
+	note := map[string]string{"en": "Machine translation", "de": "Maschinelle Übersetzung", "uk": "Машинний переклад", "ru": "Машинный перевод"}[lang]
+	when := ""
+	if len(caps) > 0 {
+		when = time.UnixMilli(caps[0].At).Format("2006-01-02 15:04")
+	}
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+	w.Header().Set("Content-Disposition", `attachment; filename="protocol-`+lang+`.docx"`)
+	_ = docx.Write(w, title, []string{when, note}, strings.Join(lines, "\n"))
 }

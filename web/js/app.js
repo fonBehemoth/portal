@@ -64,6 +64,8 @@ async function openChat(id) {
   $('#empty').hidden = true; $('#chat-pane').hidden = false;
   $('#chat-title').textContent = state.chats.get(id)?.title || '';
   $('#messages').replaceChildren();
+  $('#live-banner').hidden = true;
+  api.liveState(id).then(st => { if (state.active === id) $('#live-banner').hidden = !st?.on; }).catch(() => {});
   try { ((await api.history(id)) || []).forEach(addMessage); } catch (e) { alertBox(errorText(e)); }
 }
 
@@ -88,6 +90,13 @@ function addMessage(m) {
       const dl = document.createElement('button'); dl.className = 'link small'; dl.textContent = t('download_word');
       dl.onclick = () => api.downloadUrl(`/api/messages/${m.id}/transcript.docx`, 'transcript.docx').catch(e => alertBox(errorText(e)));
       body.append(h, document.createElement('br'), document.createTextNode(m.text.slice('transcript:'.length)), document.createElement('br'), dl);
+    } else if (m.text.startsWith('live_protocol:')) {
+      const sess = m.text.slice('live_protocol:'.length);
+      const h = document.createElement('strong'); h.textContent = t('live_protocol') + ' ';
+      const dl = document.createElement('button'); dl.className = 'link small'; dl.textContent = t('download_word');
+      // each person gets the protocol in their own language
+      dl.onclick = () => api.downloadUrl(`/api/chats/${m.chatId}/live/${encodeURIComponent(sess)}/protocol.docx?lang=${current}`, `protocol-${current}.docx`).catch(e => alertBox(errorText(e)));
+      body.append(h, dl);
     } else body.textContent = t(m.text);
   } else body.textContent = m.text;
   li.append(who, time, body);
@@ -101,6 +110,11 @@ function renderMessagesAgain() {
 }
 
 function onEvent(e) {
+  if (e.type === 'live' && e.data.chatId === state.active) {
+    $('#live-banner').hidden = e.data.state !== 'on';
+    if (state.call) state.call.liveChanged(e.data.state === 'on');
+  }
+  if (e.type === 'caption' && state.call && e.data.chatId === state.active) state.call.showCaption(e.data, current, nameOf(e.data.speakerId));
   if (e.type === 'message') addMessage(e.message);
   if (e.type === 'chat') { state.chats.set(e.chat.id, e.chat); renderChatList(); }
   if (e.type === 'recording' && e.data.chatId === state.active) {
@@ -181,6 +195,7 @@ $('#call-btn').onclick = async () => {
 callEl.querySelector('.mic').onclick = () => state.call?.toggleMic();
 callEl.querySelector('.cam').onclick = () => state.call?.toggleCam();
 callEl.querySelector('.blur').onclick = () => state.call?.toggleBlur();
+callEl.querySelector('.live').onclick = () => state.call?.toggleLive().catch(e => alertBox(errorText(e)));
 callEl.querySelector('.rec').onclick = () => state.call?.toggleRecording().catch(e => alertBox(errorText(e)));
 callEl.querySelector('.leave').onclick = () => state.call?.leave();
 

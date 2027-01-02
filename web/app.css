@@ -52,3 +52,6 @@ button.small { font-size:.85rem; margin-top:.3rem; }
 .search-results span { font-size:.85rem; color:var(--slate); }
 .search-results .none { color:var(--slate); font-size:.9rem; }
 mark { background:#ffe7a8; }
+.live-banner { background: #1d4ed8; }
+.call .captions { list-style: none; margin: .5rem 0; padding: .5rem .75rem; background: rgba(0,0,0,.75); color: #fff; border-radius: 8px; font-size: 1.05rem; line-height: 1.4; }
+.call .captions li + li { margin-top: .25rem; }

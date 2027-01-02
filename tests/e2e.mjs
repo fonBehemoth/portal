@@ -108,6 +108,18 @@ try {
   const { readFileSync } = await import('node:fs');
   check('transcript downloads as Word file', readFileSync(docPath).subarray(0, 2).toString() === 'PK', await doc.suggestedFilename());
 
+  // live translation: anna speaks (fake mic), ben reads subtitles in his own language (Russian)
+  await anna.click('#call .live');
+  await ben.waitForSelector('#live-banner:not([hidden])', { timeout: 5000 });
+  check('live translation: banner for everyone', true);
+  const capOk = await ben.waitForFunction(() => document.querySelectorAll('#call .captions li').length > 0, null, { timeout: 90000 }).then(() => true, () => false);
+  const cap = capOk ? await ben.textContent('#call .captions li:last-child') : '';
+  check('live translation: subtitle arrives in listener language', capOk && /[а-яё]/i.test(cap), cap.slice(0, 160));
+  await anna.click('#call .live');
+  await ben.waitForFunction(() => [...document.querySelectorAll('#messages .body')].some(b => /Протокол встречи/.test(b.textContent)), null, { timeout: 90000 });
+  const [pd] = await Promise.all([ben.waitForEvent('download'), ben.locator('#messages li', { hasText: 'Протокол встречи' }).last().locator('button.small').click()]);
+  check('live translation: protocol downloads in own language', (await pd.suggestedFilename()) === 'protocol-ru.docx', await pd.suggestedFilename());
+
   await anna.click('#call .leave');
   await ben.click('#call .leave');
   await anna.screenshot({ path: '/tmp/portal-anna.png' });

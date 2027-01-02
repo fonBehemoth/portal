@@ -247,3 +247,12 @@ func (s *Service) NameOf(id int64) string {
 	}
 	return u.Name
 }
+
+// LanguageOf returns the user's interface language (live translation shows subtitles in it).
+func (s *Service) LanguageOf(id int64) string {
+	u, err := s.UserByID(id)
+	if err != nil || u.Language == "" {
+		return "en"
+	}
+	return u.Language
+}

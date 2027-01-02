@@ -69,3 +69,6 @@ export function connectLive(onEvent, onState) {
   open();
   return () => { stopped = true; ws?.close(); };
 }
+export const liveState = (chatId) => call('GET', `/api/chats/${chatId}/live`);
+export const setLive = (chatId, on) => call('POST', `/api/chats/${chatId}/live`, { on });
+export const liveAudio = (chatId, buffer) => call('POST', `/api/chats/${chatId}/live/audio`, buffer, true);

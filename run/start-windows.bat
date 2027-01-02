@@ -8,6 +8,14 @@ if not exist data\livekit.secret (
 set /p LKSECRET=<data\livekit.secret
 set LIVEKIT_KEYS=portal: %LKSECRET%
 start "LiveKit" bin\livekit-server.exe --config livekit.yaml
+if not exist data\speechd.secret (
+  powershell -NoProfile -Command "$b=New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [IO.File]::WriteAllText('data\speechd.secret', -join ($b | %% { $_.ToString('x2') }))"
+)
+set PORTAL_SPEECH_URL=
+if exist speechd.bat (
+  start "Speech" speechd.bat
+  set PORTAL_SPEECH_URL=http://127.0.0.1:8791
+)
 set PORTAL_TRANSCRIBER=
 if exist transcriber.bat set PORTAL_TRANSCRIBER=transcriber.bat
-bin\portal.exe serve -data data -web web -addr 127.0.0.1:8080 -transcriber "%PORTAL_TRANSCRIBER%"
+bin\portal.exe serve -data data -web web -addr 127.0.0.1:8080 -transcriber "%PORTAL_TRANSCRIBER%" -speech "%PORTAL_SPEECH_URL%"

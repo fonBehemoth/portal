@@ -1,0 +1,12 @@
+@echo off
+rem Live translation service. Copy to speechd.bat and set your paths.
+rem Keeps the speech and translation models in memory; the portal talks to it on 127.0.0.1:8791.
+cd /d "%~dp0"
+set /p PORTAL_SPEECHD_TOKEN=<data\speechd.secret
+rem speech model: for live subtitles a smaller model is faster (small or medium); large-v3 needs a GPU
+set PORTAL_WHISPER_MODEL=small
+set PORTAL_WHISPER_DIR=I:\TRANSLATOR\models
+rem translation model MADLAD-400 3B (CTranslate2 format), folder with model.bin and sentencepiece.model
+set PORTAL_MT_DIR=%~dp0models\madlad400-3b-ct2
+set HF_HUB_OFFLINE=1
+"%~dp0venv\Scripts\python.exe" "%~dp0transcriber\speechd.py"

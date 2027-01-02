@@ -79,7 +79,7 @@ export class PortalBackground {
 
   async restart(opts) { this.destroy(); await this.init(opts); }
 
-  destroy() {
+  async destroy() { // async: LiveKit calls destroy().catch(...)
     this.running = false;
     clearInterval(this.timer);
     this.processedTrack?.stop();

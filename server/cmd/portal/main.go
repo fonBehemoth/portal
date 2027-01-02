@@ -23,6 +23,7 @@ import (
 	"portal/internal/chat"
 	"portal/internal/files"
 	"portal/internal/httpx"
+	"portal/internal/live"
 	"portal/internal/recording"
 	"portal/internal/store"
 )
@@ -109,6 +110,7 @@ func serve(args []string) {
 	lkKey := fs.String("livekit-key", env("LIVEKIT_API_KEY", "portal"), "LiveKit API key")
 	origins := fs.String("origins", env("PORTAL_ORIGINS", ""), "extra allowed WebSocket origins, comma separated")
 	transcriber := fs.String("transcriber", env("PORTAL_TRANSCRIBER", ""), "transcription command, e.g. \"python transcribe.py\"")
+	speechURL := fs.String("speech", env("PORTAL_SPEECH_URL", ""), "speech service for live translation, e.g. http://127.0.0.1:8791")
 	rate := fs.Float64("rate", 20, "requests per second per IP")
 	fs.Parse(args)
 
@@ -118,7 +120,10 @@ func serve(args []string) {
 	must(err)
 	cl := calls.New(*lkKey, lkSecret, *lkURL, s.chat, s.audit)
 	rec := recording.New(s.chat, s.chat, s.chat.Hub(), recording.CommandTranscriber{Cmd: strings.Fields(*transcriber)}, f, s.auth, s.audit)
-	api := &httpx.API{Auth: s.auth, Chat: s.chat, Files: f, Calls: cl, Recording: rec, Audit: s.audit}
+	lv, err := live.New(s.chat.DB(), s.chat, s.chat, s.chat.Hub(), s.auth,
+		live.HTTPSpeech{URL: *speechURL, Token: secret(*dataDir, "PORTAL_SPEECHD_TOKEN", "speechd.secret"), Client: &http.Client{Timeout: 90 * time.Second}}, s.audit)
+	must(err)
+	api := &httpx.API{Auth: s.auth, Chat: s.chat, Files: f, Calls: cl, Recording: rec, Live: lv, Audit: s.audit}
 	if *origins != "" {
 		api.Origins = strings.Split(*origins, ",")
 	}

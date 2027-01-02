@@ -3,6 +3,7 @@ import { Room, RoomEvent, Track, BackgroundProcessor, supportsBackgroundProcesso
 import * as api from './api.js';
 import { t } from './i18n.js';
 import { CallRecorder } from './recorder.js';
+import { LiveSender } from './live.js';
 import { PortalBackground, supportsPortalBackground } from './background.js';
 
 const ASSETS = {
@@ -17,6 +18,7 @@ export class Call {
   constructor(chatId, el, onEnd) {
     this.chatId = chatId; this.el = el; this.onEnd = onEnd;
     this.room = null; this.blur = null; this.recorder = new CallRecorder();
+    this.live = false; this.sender = new LiveSender(chatId);
   }
 
   async join() {
@@ -34,6 +36,8 @@ export class Call {
     await r.connect(url, token);
     await r.localParticipant.enableCameraAndMicrophone().catch(() => r.localParticipant.setMicrophoneEnabled(true));
     this.updateCount();
+    const st = await api.liveState(this.chatId).catch(() => null);
+    if (st?.on) await this.liveChanged(true);
     this.refreshButtons();
   }
 
@@ -128,17 +132,41 @@ export class Call {
     this.refreshButtons();
   }
 
+  // Live translation. Anyone in the call turns it on or off for everybody (everyone sees a banner).
+  toggleLive() { return api.setLive(this.chatId, !this.live); }
+
+  async liveChanged(on) {
+    this.live = on;
+    if (on) {
+      const pub = this.room?.localParticipant.getTrackPublication(Track.Source.Microphone);
+      if (pub?.track) await this.sender.start(pub.track.mediaStreamTrack).catch(e => console.warn('live audio', e));
+    } else this.sender.stop();
+    this.el.querySelector('.captions').hidden = !on;
+    this.refreshButtons();
+  }
+
+  showCaption(c, lang, name) {
+    const box = this.el.querySelector('.captions');
+    const li = document.createElement('li');
+    const who = document.createElement('b'); who.textContent = name + ': ';
+    li.append(who, document.createTextNode((c.translations && c.translations[lang]) || c.text));
+    box.append(li);
+    while (box.children.length > 3) box.firstElementChild.remove();
+  }
+
   refreshButtons() {
     const lp = this.room?.localParticipant; if (!lp) return;
     const set = (sel, key) => { const b = this.el.querySelector(sel); b.dataset.i18n = key; b.textContent = t(key); };
     set('.mic', lp.isMicrophoneEnabled ? 'mic_off' : 'mic_on');
     set('.cam', lp.isCameraEnabled ? 'cam_off' : 'cam_on');
     set('.blur', this.bgMode === 'blur' ? 'blur_off' : 'blur_on');
+    set('.live', this.live ? 'live_off' : 'live_on');
     set('.rec', this.recorder.active ? 'record_stop' : 'record_start');
   }
 
   async leave() {
     if (this.recorder.active) await this.toggleRecording();
+    this.sender.stop();
     await this.room?.disconnect();
     this.cleanup();
   }

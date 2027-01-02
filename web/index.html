@@ -48,12 +48,14 @@
         <button id="call-btn" data-i18n="join_call"></button>
       </header>
       <div id="rec-banner" class="rec-banner" hidden data-i18n="recording_banner"></div>
+      <div id="live-banner" class="rec-banner live-banner" hidden data-i18n="live_banner"></div>
       <section id="call" class="call" hidden>
         <div class="tiles"></div>
+        <ol class="captions" aria-live="polite" hidden></ol>
         <div class="controls">
           <span class="count"></span>
           <button class="mic"></button><button class="cam"></button><button class="blur"></button>
-          <button class="rec"></button><button class="leave danger" data-i18n="leave_call"></button>
+          <button class="live"></button><button class="rec"></button><button class="leave danger" data-i18n="leave_call"></button>
         </div>
       </section>
       <ol id="messages" class="messages"></ol>
