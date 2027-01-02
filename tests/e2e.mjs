@@ -96,6 +96,10 @@ try {
   await ben.waitForFunction(() => [...document.querySelectorAll('#messages .body')].some(b => /Текст записи|Transcript/.test(b.textContent)), null, { timeout: 60000 });
   const tr = await ben.evaluate(() => [...document.querySelectorAll('#messages .body')].map(b => b.textContent).filter(s => /Текст записи|Transcript/.test(s)).pop());
   check('recording: transcript posted to chat', true, tr.slice(0, 120));
+  const [doc] = await Promise.all([ben.waitForEvent('download'), ben.click('#messages li:last-child .body button.small')]);
+  const docPath = await doc.path();
+  const { readFileSync } = await import('node:fs');
+  check('transcript downloads as Word file', readFileSync(docPath).subarray(0, 2).toString() === 'PK', await doc.suggestedFilename());
 
   await anna.click('#call .leave');
   await ben.click('#call .leave');

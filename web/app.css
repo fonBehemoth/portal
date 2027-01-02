@@ -45,3 +45,4 @@ dialog { border:0; border-radius:12px; } dialog form { display:grid; gap:.7rem; 
 menu { display:flex; gap:.5rem; justify-content:flex-end; padding:0; }
 @media (max-width: 700px) { .app { grid-template-columns:1fr; grid-template-rows:auto 1fr; } .sidebar { max-height:35vh; } }
 button:disabled { opacity:.4; cursor:not-allowed; }
+button.small { font-size:.85rem; margin-top:.3rem; }

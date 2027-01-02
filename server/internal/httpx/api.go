@@ -20,6 +20,7 @@ import (
 	"portal/internal/auth"
 	"portal/internal/calls"
 	"portal/internal/chat"
+	"portal/internal/docx"
 	"portal/internal/files"
 	"portal/internal/recording"
 )
@@ -51,6 +52,7 @@ func (a *API) Routes(static http.Handler) http.Handler {
 	m.HandleFunc("POST /api/chats/{id}/call-token", a.authed(a.callToken))
 	m.HandleFunc("POST /api/chats/{id}/recording", a.authed(a.recordingNotice))
 	m.HandleFunc("POST /api/chats/{id}/transcribe/{file}", a.authed(a.transcribe))
+	m.HandleFunc("GET /api/messages/{id}/transcript.docx", a.authed(a.transcriptDocx))
 	m.HandleFunc("GET /api/ws", a.ws)
 	m.Handle("/", static)
 	return a.secure(m)
@@ -435,3 +437,23 @@ func (l *rateLimiter) allow(ip string) bool {
 }
 
 func (a *API) SetRateLimit(rate, burst float64) { a.rl.Rate, a.rl.Burst = rate, burst }
+
+// transcriptDocx gives a call transcript as a Word file (only to members of the chat).
+func (a *API) transcriptDocx(w http.ResponseWriter, r *http.Request, u auth.User) {
+	m, title, err := a.Chat.Get(u.ID, pathID(r, "id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if m.Kind != "system" || !strings.HasPrefix(m.Text, "transcript:") {
+		writeErr(w, 400, "bad_request")
+		return
+	}
+	when := time.UnixMilli(m.CreatedAt).Format("2006-01-02 15:04")
+	name := "transcript-" + time.UnixMilli(m.CreatedAt).Format("2006-01-02-1504") + ".docx"
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+	w.Header().Set("Content-Disposition", "attachment; filename="+name)
+	w.Header().Set("Cache-Control", "private, no-store")
+	a.Audit.Log(u.ID, "transcript.download", strconv.FormatInt(m.ID, 10), "ok", clientIP(r))
+	_ = docx.Write(w, title, []string{when}, strings.TrimPrefix(m.Text, "transcript:"))
+}

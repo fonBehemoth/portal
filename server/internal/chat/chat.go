@@ -180,6 +180,20 @@ func (s *Service) History(userID, chatID, beforeID int64, limit int) ([]Message,
 	return out, rows.Err()
 }
 
+// Get returns one message and its chat title, only for members of that chat.
+func (s *Service) Get(userID, messageID int64) (Message, string, error) {
+	var m Message
+	var title string
+	err := s.db.QueryRow(`SELECT m.id,m.chat_id,m.sender_id,m.kind,m.text,COALESCE(m.file_id,0),COALESCE(m.file_name,''),m.created,c.title
+		FROM messages m JOIN chats c ON c.id=m.chat_id WHERE m.id=?`, messageID).
+		Scan(&m.ID, &m.ChatID, &m.SenderID, &m.Kind, &m.Text, &m.FileID, &m.FileName, &m.CreatedAt, &title)
+	if err != nil || !s.IsMember(m.ChatID, userID) {
+		s.audit.Log(userID, "chat.get", itoa(messageID), "refused", "")
+		return Message{}, "", ErrForbidden
+	}
+	return m, title, nil
+}
+
 // Send is called for user messages: checks membership and size.
 func (s *Service) Send(userID, chatID int64, text string) (Message, error) {
 	text = strings.TrimSpace(text)

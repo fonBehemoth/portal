@@ -43,8 +43,10 @@ export function upload(chatId, file, kind = '') {
 }
 
 // Download with the token in a header (never in the URL), then hand the blob to the browser.
-export async function download(fileId, name) {
-  const r = await fetch(`/api/files/${fileId}`, { headers: { Authorization: 'Bearer ' + token } });
+export function download(fileId, name) { return downloadUrl(`/api/files/${fileId}`, name); }
+
+export async function downloadUrl(path, name) {
+  const r = await fetch(path, { headers: { Authorization: 'Bearer ' + token } });
   if (!r.ok) throw new ApiError('forbidden', r.status);
   const url = URL.createObjectURL(await r.blob());
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
