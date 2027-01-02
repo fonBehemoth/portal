@@ -1,7 +1,7 @@
 // Service worker: makes the app installable ("Add to Home Screen") and keeps the shell for weak networks.
 // Messages and files are never cached here (they stay on the company server).
 const CACHE = 'portal-shell-v1';
-const SHELL = ['./', 'index.html', 'app.css', 'js/app.js', 'js/api.js', 'js/i18n.js', 'js/call.js', 'js/recorder.js',
+const SHELL = [ 'js/background.js','./', 'index.html', 'app.css', 'js/app.js', 'js/api.js', 'js/i18n.js', 'js/call.js', 'js/recorder.js',
   'i18n/en.json', 'i18n/de.json', 'i18n/uk.json', 'i18n/ru.json', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

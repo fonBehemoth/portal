@@ -26,6 +26,9 @@
 | livekit-client 2.26.3, @livekit/protocol, @livekit/mutex | Apache-2.0 |
 | @livekit/track-processors 0.9.1 (размытие фона) | Apache-2.0 |
 | @mediapipe/tasks-vision 0.10.14 + модель selfie_segmenter | Apache-2.0 |
+| onnxruntime-web 1.31.1 (запуск модели размытия фона в браузере) | MIT |
+| модель MODNet (отделение человека от фона, основной способ) | Apache-2.0 |
+| модель MediaPipe selfie_multiclass (запасной способ) | Apache-2.0 |
 | rxjs | Apache-2.0 |
 | @bufbuild/protobuf | Apache-2.0 и BSD-3 |
 | webrtc-adapter | BSD-3-Clause |

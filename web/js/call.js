@@ -3,10 +3,12 @@ import { Room, RoomEvent, Track, BackgroundProcessor, supportsBackgroundProcesso
 import * as api from './api.js';
 import { t } from './i18n.js';
 import { CallRecorder } from './recorder.js';
+import { PortalBackground, supportsPortalBackground } from './background.js';
 
 const ASSETS = {
   tasksVisionFileSet: new URL('../vendor/mediapipe/wasm', import.meta.url).href,
-  modelAssetPath: new URL('../vendor/mediapipe/selfie_segmenter.tflite', import.meta.url).href,
+  // multiclass model (hair, body, face, clothes separately) outlines a person better than the small selfie model
+  modelAssetPath: new URL('../vendor/mediapipe/selfie_multiclass_256x256.tflite', import.meta.url).href,
 };
 const PLAIN_BG = new URL('../vendor/mediapipe/background-plain.png', import.meta.url).href;
 const MAX_BLUR = 64; // the library's strongest blur
@@ -72,21 +74,36 @@ export class Call {
   async toggleMic() { const lp = this.room.localParticipant; await lp.setMicrophoneEnabled(!lp.isMicrophoneEnabled); this.refreshButtons(); }
   async toggleCam() { const lp = this.room.localParticipant; await lp.setCameraEnabled(!lp.isCameraEnabled); this.blur = null; this.bgMode = 'off'; this.refreshButtons(); }
 
-  // mode: 'blur' (strong blur) or 'hide' (background fully replaced by a plain picture)
+  // mode: 'blur' (background smeared beyond recognition) or 'hide' (plain background). Pressing again turns it off.
+  // Main: MODNet (best edges); fallback: MediaPipe if MODNet cannot start on this device.
   async setBackground(mode) {
-    if (!supportsBackgroundProcessors()) { alertBox(t('blur_unsupported')); return; }
     const pub = this.room.localParticipant.getTrackPublication(Track.Source.Camera);
     if (!pub?.track) return;
     const next = this.bgMode === mode ? 'off' : mode;
-    const opts = next === 'blur' ? { mode: 'background-blur', blurRadius: MAX_BLUR }
-      : next === 'hide' ? { mode: 'virtual-background', imagePath: PLAIN_BG } : { mode: 'disabled' };
-    if (!this.blur) { this.blur = BackgroundProcessor({ ...opts, assetPaths: ASSETS }); await pub.track.setProcessor(this.blur); }
-    else await this.blur.switchTo(opts);
+    if (next === 'off') {
+      await pub.track.stopProcessor(); this.blur = null;
+    } else if (this.blur instanceof PortalBackground) {
+      this.blur.setMode(next);
+    } else if (this.blur) {
+      await this.blur.switchTo(next === 'blur' ? { mode: 'background-blur', blurRadius: MAX_BLUR } : { mode: 'virtual-background', imagePath: PLAIN_BG });
+    } else {
+      try {
+        if (!supportsPortalBackground()) throw new Error('unsupported');
+        this.blur = new PortalBackground(next);
+        await pub.track.setProcessor(this.blur);
+      } catch (e) {
+        console.warn('MODNet background failed, using MediaPipe', e);
+        this.blur = null;
+        if (!supportsBackgroundProcessors()) { alertBox(t('blur_unsupported')); return; }
+        const opts = next === 'blur' ? { mode: 'background-blur', blurRadius: MAX_BLUR } : { mode: 'virtual-background', imagePath: PLAIN_BG };
+        this.blur = BackgroundProcessor({ ...opts, assetPaths: ASSETS, temporalSmoothing: true, alphaRange: [0.25, 0.75] });
+        await pub.track.setProcessor(this.blur);
+      }
+    }
     this.bgMode = next;
     this.refreshButtons();
   }
   toggleBlur() { return this.setBackground('blur'); }
-  toggleHideBackground() { return this.setBackground('hide'); }
 
   async toggleRecording() {
     if (!this.recorder.active) {
@@ -112,7 +129,6 @@ export class Call {
     set('.mic', lp.isMicrophoneEnabled ? 'mic_off' : 'mic_on');
     set('.cam', lp.isCameraEnabled ? 'cam_off' : 'cam_on');
     set('.blur', this.bgMode === 'blur' ? 'blur_off' : 'blur_on');
-    set('.hidebg', this.bgMode === 'hide' ? 'hide_bg_off' : 'hide_bg_on');
     set('.rec', this.recorder.active ? 'record_stop' : 'record_start');
   }
 

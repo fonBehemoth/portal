@@ -85,13 +85,6 @@ try {
   const toast = await anna.evaluate(() => document.querySelector('#toast').hidden ? '' : document.querySelector('#toast').textContent);
   check('call: background blur switched on', blurLabel === 'Background sharp', toast);
 
-  await anna.locator('#call .tile').first().screenshot({ path: '/tmp/tile-blur.png' });
-  await anna.click('#call .hidebg');
-  await anna.waitForTimeout(3000);
-  check('call: background hidden (replaced)', (await anna.textContent('#call .hidebg')) === 'Show background' && (await anna.textContent('#call .blur')) === 'Blur background');
-  await anna.locator('#call .tile').first().screenshot({ path: '/tmp/tile-hide.png' });
-  await anna.click('#call .hidebg');
-
   // recording
   await anna.click('#call .rec');
   await ben.waitForSelector('#rec-banner:not([hidden])', { timeout: 5000 });
