@@ -101,7 +101,8 @@ try {
   await ben.waitForFunction(() => document.querySelector('#rec-banner').hidden, null, { timeout: 10000 });
   await ben.waitForFunction(() => [...document.querySelectorAll('#messages .body')].some(b => /Текст записи|Transcript/.test(b.textContent)), null, { timeout: 60000 });
   const tr = await ben.evaluate(() => [...document.querySelectorAll('#messages .body')].map(b => b.textContent).filter(s => /Текст записи|Transcript/.test(s)).pop());
-  check('recording: transcript posted to chat', true, tr.slice(0, 120));
+  check('recording: transcript posted to chat', true, tr.slice(0, 160));
+  check('recording: transcript says who spoke', tr.includes('Anna Keller:') && tr.includes('Ben Fischer:'));
   const [doc] = await Promise.all([ben.waitForEvent('download'), ben.click('#messages li:last-child .body button.small')]);
   const docPath = await doc.path();
   const { readFileSync } = await import('node:fs');

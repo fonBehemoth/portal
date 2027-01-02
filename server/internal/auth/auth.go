@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -236,4 +237,13 @@ func (s *Service) RevokeAll(userID int64) error {
 func (s *Service) SetLanguage(userID int64, lang string) error {
 	_, err := s.db.Exec(`UPDATE users SET language=? WHERE id=?`, lang, userID)
 	return err
+}
+
+// NameOf returns the display name (used by other modules through a small interface).
+func (s *Service) NameOf(id int64) string {
+	u, err := s.UserByID(id)
+	if err != nil {
+		return "#" + strconv.FormatInt(id, 10)
+	}
+	return u.Name
 }

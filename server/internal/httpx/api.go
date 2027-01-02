@@ -52,6 +52,7 @@ func (a *API) Routes(static http.Handler) http.Handler {
 	m.HandleFunc("POST /api/chats/{id}/call-token", a.authed(a.callToken))
 	m.HandleFunc("POST /api/chats/{id}/recording", a.authed(a.recordingNotice))
 	m.HandleFunc("POST /api/chats/{id}/transcribe/{file}", a.authed(a.transcribe))
+	m.HandleFunc("POST /api/chats/{id}/transcribe-call", a.authed(a.transcribeCall))
 	m.HandleFunc("GET /api/messages/{id}/transcript.docx", a.authed(a.transcriptDocx))
 	m.HandleFunc("GET /api/search", a.authed(a.search))
 	m.HandleFunc("GET /api/ws", a.ws)
@@ -466,4 +467,23 @@ func (a *API) search(w http.ResponseWriter, r *http.Request, u auth.User) {
 		return
 	}
 	writeJSON(w, hits)
+}
+
+func (a *API) transcribeCall(w http.ResponseWriter, r *http.Request, u auth.User) {
+	var in struct {
+		Language string
+		Tracks   []recording.Track
+	}
+	if readJSON(r, &in) != nil {
+		writeErr(w, 400, "bad_request")
+		return
+	}
+	if !langs[in.Language] {
+		in.Language = "auto"
+	}
+	if err := a.Recording.TranscribeCall(u.ID, pathID(r, "id"), in.Tracks, in.Language); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
 }

@@ -87,7 +87,7 @@ function addMessage(m) {
       const h = document.createElement('strong'); h.textContent = t('transcript') + ': ';
       const dl = document.createElement('button'); dl.className = 'link small'; dl.textContent = t('download_word');
       dl.onclick = () => api.downloadUrl(`/api/messages/${m.id}/transcript.docx`, 'transcript.docx').catch(e => alertBox(errorText(e)));
-      body.append(h, document.createTextNode(m.text.slice('transcript:'.length)), document.createElement('br'), dl);
+      body.append(h, document.createElement('br'), document.createTextNode(m.text.slice('transcript:'.length)), document.createElement('br'), dl);
     } else body.textContent = t(m.text);
   } else body.textContent = m.text;
   li.append(who, time, body);

@@ -117,7 +117,7 @@ func serve(args []string) {
 	f, err := files.New(s.chat.DB(), filepath.Join(*dataDir, "files"), s.chat, s.audit)
 	must(err)
 	cl := calls.New(*lkKey, lkSecret, *lkURL, s.chat, s.audit)
-	rec := recording.New(s.chat, s.chat, s.chat.Hub(), recording.CommandTranscriber{Cmd: strings.Fields(*transcriber)}, f, s.audit)
+	rec := recording.New(s.chat, s.chat, s.chat.Hub(), recording.CommandTranscriber{Cmd: strings.Fields(*transcriber)}, f, s.auth, s.audit)
 	api := &httpx.API{Auth: s.auth, Chat: s.chat, Files: f, Calls: cl, Recording: rec, Audit: s.audit}
 	if *origins != "" {
 		api.Origins = strings.Split(*origins, ",")

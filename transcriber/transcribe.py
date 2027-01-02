@@ -1,7 +1,7 @@
 """Verbatim transcript of one audio/video file with faster-whisper (MIT).
 
-Usage: python transcribe.py <file> <language: en|de|uk|ru>
-Prints the text to stdout. The model runs locally on the company server.
+Usage: python transcribe.py <file> <language: en|de|uk|ru|auto> [--segments]
+Prints the text to stdout; with --segments prints JSON [{"start": s, "end": s, "text": "..."}]. The model runs locally on the company server.
 
 Audio is unpacked by a SEPARATE ffmpeg program (LGPL build, replaceable file),
 not by a library inside this program. Any format ffmpeg reads works
@@ -13,6 +13,7 @@ Settings (environment):
   PORTAL_WHISPER_DIR    folder with downloaded models
   PORTAL_WHISPER_DEVICE auto | cpu | cuda
 """
+import json
 import os
 import subprocess
 import sys
@@ -50,10 +51,12 @@ def load_audio(path: str) -> np.ndarray:
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
+    args = [a for a in sys.argv[1:] if a != "--segments"]
+    want_segments = "--segments" in sys.argv[1:]
+    if len(args) != 2:
         print(__doc__, file=sys.stderr)
         return 2
-    path, lang = sys.argv[1], sys.argv[2]
+    path, lang = args
     if lang not in {"en", "de", "uk", "ru"}:
         lang = None  # let the model detect it
     audio = load_audio(path)
@@ -64,7 +67,11 @@ def main() -> int:
         download_root=os.environ.get("PORTAL_WHISPER_DIR") or None,
     )
     segments, _ = model.transcribe(audio, language=lang, vad_filter=True)
-    print(" ".join(s.text.strip() for s in segments))
+    if want_segments:
+        out = [{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()} for s in segments]
+        sys.stdout.write(json.dumps(out, ensure_ascii=False))
+    else:
+        print(" ".join(s.text.strip() for s in segments))
     return 0
 
 

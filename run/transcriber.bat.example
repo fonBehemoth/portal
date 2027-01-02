@@ -1,8 +1,8 @@
 @echo off
-rem Copy to transcriber.bat and set your paths. %1 = audio/video file, %2 = language.
+rem Copy to transcriber.bat and set your paths. Arguments: file, language, optional --segments.
 set PORTAL_WHISPER_MODEL=large-v3
 rem folder that already contains your downloaded model (so nothing is downloaded):
 set PORTAL_WHISPER_DIR=I:\TRANSLATOR\models
-rem separate ffmpeg program (take an LGPL build):
-set PORTAL_FFMPEG=C:\ffmpeg\bin\ffmpeg.exe
-python "%~dp0transcriber\transcribe.py" %1 %2
+set HF_HUB_OFFLINE=1
+rem ffmpeg (LGPL build) is taken from the "ffmpeg" folder next to this file
+"%~dp0venv\Scripts\python.exe" "%~dp0transcriber\transcribe.py" %*

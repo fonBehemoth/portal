@@ -57,7 +57,7 @@ export class Call {
     if (p === this.room.localParticipant && track.kind === Track.Kind.Audio) media.muted = true; // no echo of own voice
     if (track.kind === Track.Kind.Audio) media.hidden = true;
     tile.prepend(media);
-    if (track.kind === Track.Kind.Audio) this.recorder.addTrack(track.sid || p.identity, track.mediaStreamTrack);
+    if (track.kind === Track.Kind.Audio) this.recorder.addTrack(track.sid || p.identity, p.identity, track.mediaStreamTrack);
   }
 
   detach(track, p) {
@@ -110,14 +110,19 @@ export class Call {
       await api.recordingNotice(this.chatId, 'started'); // everyone is told first, then recording begins
       this.recorder.start();
       const lp = this.room.localParticipant;
-      lp.audioTrackPublications.forEach(pub => pub.track && this.recorder.addTrack(pub.trackSid, pub.track.mediaStreamTrack));
-      this.room.remoteParticipants.forEach(p => p.audioTrackPublications.forEach(pub => pub.track && this.recorder.addTrack(pub.trackSid, pub.track.mediaStreamTrack)));
+      lp.audioTrackPublications.forEach(pub => pub.track && this.recorder.addTrack(pub.trackSid, lp.identity, pub.track.mediaStreamTrack));
+      this.room.remoteParticipants.forEach(p => p.audioTrackPublications.forEach(pub => pub.track && this.recorder.addTrack(pub.trackSid, p.identity, pub.track.mediaStreamTrack)));
     } else {
-      const file = await this.recorder.stop();
+      const parts = await this.recorder.stop();
       await api.recordingNotice(this.chatId, 'stopped');
-      if (file && file.size) {
-        const { fileId } = await api.upload(this.chatId, file, 'recording');
-        await api.transcribe(this.chatId, fileId, 'auto'); // speakers' language is detected from the sound, not taken from the interface
+      if (parts.length) {
+        const tracks = [];
+        for (const p of parts) {
+          const { fileId } = await api.upload(this.chatId, p.file, 'recording');
+          tracks.push({ fileId, userId: p.userId, offsetMs: p.offsetMs });
+        }
+        // language is detected from each person's speech, not taken from the interface
+        await api.transcribeCall(this.chatId, tracks, 'auto');
       }
     }
     this.refreshButtons();

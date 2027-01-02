@@ -35,6 +35,7 @@ export const send = (chatId, text) => call('POST', `/api/chats/${chatId}/message
 export const search = (q) => call('GET', `/api/search?q=${encodeURIComponent(q)}`);
 export const callToken = (chatId) => call('POST', `/api/chats/${chatId}/call-token`);
 export const recordingNotice = (chatId, state) => call('POST', `/api/chats/${chatId}/recording`, { state });
+export const transcribeCall = (chatId, tracks, language) => call('POST', `/api/chats/${chatId}/transcribe-call`, { tracks, language });
 export const transcribe = (chatId, fileId, lang) => call('POST', `/api/chats/${chatId}/transcribe/${fileId}?lang=${lang}`);
 
 export function upload(chatId, file, kind = '') {
