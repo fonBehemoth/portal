@@ -59,7 +59,30 @@ func New(db *sql.DB, j audit.Journal) (*Service, error) {
 	CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat_id INTEGER NOT NULL REFERENCES chats(id),
 		sender_id INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, file_id INTEGER, file_name TEXT, created INTEGER NOT NULL);
 	CREATE INDEX IF NOT EXISTS messages_chat ON messages(chat_id,id);`)
-	return &Service{db: db, audit: j, hub: NewHub()}, err
+	if err != nil {
+		return nil, err
+	}
+	// full-text search index over message texts and transcripts (SQLite FTS5, part of SQLite itself)
+	_, err = db.Exec(`
+	DROP TRIGGER IF EXISTS messages_fts_ins;
+	DROP TABLE IF EXISTS messages_fts;
+	CREATE VIRTUAL TABLE IF NOT EXISTS messages_search USING fts5(text, tokenize='unicode61 remove_diacritics 2');
+	CREATE TRIGGER IF NOT EXISTS messages_search_ins AFTER INSERT ON messages BEGIN
+		INSERT INTO messages_search(rowid, text) VALUES (new.id, CASE WHEN new.kind='system' AND new.text LIKE 'transcript:%' THEN substr(new.text, 12)
+			WHEN new.kind='text' THEN new.text ELSE COALESCE(new.file_name,'') END);
+	END;`)
+	if err != nil {
+		return nil, err
+	}
+	var indexed, total int
+	db.QueryRow(`SELECT count(*) FROM messages_search`).Scan(&indexed)
+	db.QueryRow(`SELECT count(*) FROM messages`).Scan(&total)
+	if indexed < total { // first start after the update: index old messages once
+		db.Exec(`DELETE FROM messages_search`)
+		db.Exec(`INSERT INTO messages_search(rowid, text) SELECT id, CASE WHEN kind='system' AND text LIKE 'transcript:%' THEN substr(text, 12)
+			WHEN kind='text' THEN text ELSE COALESCE(file_name,'') END FROM messages`)
+	}
+	return &Service{db: db, audit: j, hub: NewHub()}, nil
 }
 
 func (s *Service) Hub() *Hub { return s.hub }
@@ -176,6 +199,55 @@ func (s *Service) History(userID, chatID, beforeID int64, limit int) ([]Message,
 	}
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 		out[i], out[j] = out[j], out[i]
+	}
+	return out, rows.Err()
+}
+
+type Hit struct {
+	Message
+	ChatTitle string `json:"chatTitle"`
+	Snippet   string `json:"snippet"`
+}
+
+// Search finds messages and transcripts, only in chats the user is a member of.
+func (s *Service) Search(userID int64, q string) ([]Hit, error) {
+	q = strings.TrimSpace(q)
+	if len(q) < 2 || len(q) > 200 {
+		return nil, errors.New("bad query")
+	}
+	// every word is searched as a prefix ("постав" finds "поставщик"); user input never becomes FTS syntax
+	var terms []string
+	for _, w := range strings.Fields(q) {
+		w = strings.Map(func(r rune) rune {
+			if r == '"' || r == '*' {
+				return -1
+			}
+			return r
+		}, w)
+		if w != "" {
+			terms = append(terms, `"`+w+`"*`)
+		}
+	}
+	if len(terms) == 0 {
+		return nil, errors.New("bad query")
+	}
+	rows, err := s.db.Query(`SELECT m.id,m.chat_id,m.sender_id,m.kind,m.text,COALESCE(m.file_id,0),COALESCE(m.file_name,''),m.created,c.title,
+			snippet(messages_search, 0, '[', ']', '…', 12)
+		FROM messages_search JOIN messages m ON m.id=messages_search.rowid JOIN chats c ON c.id=m.chat_id
+		JOIN chat_members cm ON cm.chat_id=m.chat_id AND cm.user_id=?
+		WHERE messages_search MATCH ? ORDER BY m.id DESC LIMIT 50`, userID, strings.Join(terms, " "))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Hit
+	for rows.Next() {
+		var h Hit
+		if err := rows.Scan(&h.ID, &h.ChatID, &h.SenderID, &h.Kind, &h.Text, &h.FileID, &h.FileName, &h.CreatedAt, &h.ChatTitle, &h.Snippet); err != nil {
+			return nil, err
+		}
+		h.Text = "" // the snippet is enough for the list
+		out = append(out, h)
 	}
 	return out, rows.Err()
 }

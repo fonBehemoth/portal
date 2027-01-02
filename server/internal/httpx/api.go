@@ -53,6 +53,7 @@ func (a *API) Routes(static http.Handler) http.Handler {
 	m.HandleFunc("POST /api/chats/{id}/recording", a.authed(a.recordingNotice))
 	m.HandleFunc("POST /api/chats/{id}/transcribe/{file}", a.authed(a.transcribe))
 	m.HandleFunc("GET /api/messages/{id}/transcript.docx", a.authed(a.transcriptDocx))
+	m.HandleFunc("GET /api/search", a.authed(a.search))
 	m.HandleFunc("GET /api/ws", a.ws)
 	m.Handle("/", static)
 	return a.secure(m)
@@ -456,4 +457,13 @@ func (a *API) transcriptDocx(w http.ResponseWriter, r *http.Request, u auth.User
 	w.Header().Set("Cache-Control", "private, no-store")
 	a.Audit.Log(u.ID, "transcript.download", strconv.FormatInt(m.ID, 10), "ok", clientIP(r))
 	_ = docx.Write(w, title, []string{when}, strings.TrimPrefix(m.Text, "transcript:"))
+}
+
+func (a *API) search(w http.ResponseWriter, r *http.Request, u auth.User) {
+	hits, err := a.Chat.Search(u.ID, r.URL.Query().Get("q"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, hits)
 }

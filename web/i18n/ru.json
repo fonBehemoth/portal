@@ -48,5 +48,7 @@
  "hide_bg_on": "Скрыть фон",
  "hide_bg_off": "Показать фон",
  "err_already_recording": "Кто-то в этом звонке уже ведёт запись.",
- "download_word": "Скачать (Word)"
+ "download_word": "Скачать (Word)",
+ "search_ph": "Поиск по сообщениям и записям",
+ "nothing_found": "Ничего не найдено"
 }

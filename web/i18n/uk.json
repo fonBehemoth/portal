@@ -48,5 +48,7 @@
  "hide_bg_on": "Приховати фон",
  "hide_bg_off": "Показати фон",
  "err_already_recording": "Хтось у цьому дзвінку вже веде запис.",
- "download_word": "Завантажити (Word)"
+ "download_word": "Завантажити (Word)",
+ "search_ph": "Пошук у повідомленнях і записах",
+ "nothing_found": "Нічого не знайдено"
 }

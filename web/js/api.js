@@ -32,6 +32,7 @@ export const chats = () => call('GET', '/api/chats');
 export const createChat = (title, kind, members) => call('POST', '/api/chats', { title, kind, members });
 export const history = (chatId, before = 0) => call('GET', `/api/chats/${chatId}/messages?before=${before}`);
 export const send = (chatId, text) => call('POST', `/api/chats/${chatId}/messages`, { text });
+export const search = (q) => call('GET', `/api/search?q=${encodeURIComponent(q)}`);
 export const callToken = (chatId) => call('POST', `/api/chats/${chatId}/call-token`);
 export const recordingNotice = (chatId, state) => call('POST', `/api/chats/${chatId}/recording`, { state });
 export const transcribe = (chatId, fileId, lang) => call('POST', `/api/chats/${chatId}/transcribe/${fileId}?lang=${lang}`);

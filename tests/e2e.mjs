@@ -61,6 +61,12 @@ try {
   const [dl] = await Promise.all([ben.waitForEvent('download'), ben.click('#messages li:last-child .body button')]);
   check('attachment received and downloaded', (await dl.suggestedFilename()) === 'portal-attach.txt');
 
+  // search
+  await ben.fill('#search', 'grüß');
+  await ben.waitForSelector('#search-results:not([hidden]) li button', { timeout: 5000 });
+  check('search finds the message', (await ben.textContent('#search-results li:first-child mark')).toLowerCase().includes('grüß'));
+  await ben.fill('#search', '');
+
   // language switch
   await ben.selectOption('#app-view .lang-select', 'de');
   check('language switch to German', await ben.waitForFunction(() => document.querySelector('#send-form button[type=submit]').textContent === 'Senden', null, { timeout: 5000 }).then(() => true, () => false));

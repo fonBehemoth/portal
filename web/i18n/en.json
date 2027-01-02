@@ -48,5 +48,7 @@
  "hide_bg_on": "Hide background",
  "hide_bg_off": "Show background",
  "err_already_recording": "Someone in this call is already recording.",
- "download_word": "Download (Word)"
+ "download_word": "Download (Word)",
+ "search_ph": "Search messages and transcripts",
+ "nothing_found": "Nothing found"
 }

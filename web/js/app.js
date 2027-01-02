@@ -122,6 +122,34 @@ $('#file-input').addEventListener('change', async (e) => {
   if (f && state.active) { try { addMessage(await api.upload(state.active, f)); } catch (err) { alertBox(errorText(err)); } }
 });
 
+// ---- search ----
+let searchTimer = null;
+$('#search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  const q = $('#search').value.trim();
+  const box = $('#search-results');
+  if (q.length < 2) { box.hidden = true; box.replaceChildren(); return; }
+  searchTimer = setTimeout(async () => {
+    let hits = [];
+    try { hits = (await api.search(q)) || []; } catch (e) { alertBox(errorText(e)); return; }
+    box.hidden = false;
+    if (!hits.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = t('nothing_found'); box.replaceChildren(li); return; }
+    box.replaceChildren(...hits.map(h => {
+      const li = document.createElement('li'); const b = document.createElement('button');
+      const title = document.createElement('strong'); title.textContent = h.chatTitle;
+      const snip = document.createElement('span');
+      // [word] from the server marks the found word; built with text nodes only (no HTML from the server)
+      h.snippet.split(/(\[[^\]]*\])/).forEach(part => {
+        if (part.startsWith('[') && part.endsWith(']')) { const m = document.createElement('mark'); m.textContent = part.slice(1, -1); snip.append(m); }
+        else snip.append(document.createTextNode(part));
+      });
+      b.append(title, snip);
+      b.onclick = async () => { await openChat(h.chatId); $(`#messages [data-id="${h.id}"]`)?.scrollIntoView({ block: 'center' }); };
+      li.append(b); return li;
+    }));
+  }, 300);
+});
+
 // ---- new chat ----
 $('#new-chat-btn').onclick = () => {
   const box = $('#user-picks');
