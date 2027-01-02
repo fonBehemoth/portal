@@ -314,9 +314,9 @@ func (a *API) recordingNotice(w http.ResponseWriter, r *http.Request, u auth.Use
 }
 
 func (a *API) transcribe(w http.ResponseWriter, r *http.Request, u auth.User) {
-	lang := r.URL.Query().Get("lang")
+	lang := r.URL.Query().Get("lang") // en|de|uk|ru, anything else = detect from the sound
 	if !langs[lang] {
-		lang = u.Language
+		lang = "auto"
 	}
 	if err := a.Recording.TranscribeFile(u.ID, pathID(r, "id"), pathID(r, "file"), lang); err != nil {
 		fail(w, err)

@@ -1,7 +1,7 @@
 // Calls on LiveKit: 1-to-1 and group, camera, microphone, background blur, recording.
 import { Room, RoomEvent, Track, BackgroundProcessor, supportsBackgroundProcessors } from '../vendor/livekit.bundle.mjs';
 import * as api from './api.js';
-import { t, current as lang } from './i18n.js';
+import { t } from './i18n.js';
 import { CallRecorder } from './recorder.js';
 
 const ASSETS = {
@@ -100,7 +100,7 @@ export class Call {
       await api.recordingNotice(this.chatId, 'stopped');
       if (file && file.size) {
         const { fileId } = await api.upload(this.chatId, file, 'recording');
-        await api.transcribe(this.chatId, fileId, lang);
+        await api.transcribe(this.chatId, fileId, 'auto'); // speakers' language is detected from the sound, not taken from the interface
       }
     }
     this.refreshButtons();
