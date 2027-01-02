@@ -8,7 +8,7 @@ not by a library inside this program. Any format ffmpeg reads works
 (call recordings, mp3 from a voice recorder, video).
 
 Settings (environment):
-  PORTAL_FFMPEG         path to ffmpeg(.exe), default "ffmpeg" from PATH
+  PORTAL_FFMPEG         path to ffmpeg(.exe); default: ffmpeg\bin in the portal folder, then PATH
   PORTAL_WHISPER_MODEL  model name or folder, default "small"
   PORTAL_WHISPER_DIR    folder with downloaded models
   PORTAL_WHISPER_DEVICE auto | cpu | cuda
@@ -29,9 +29,21 @@ from faster_whisper import WhisperModel  # noqa: E402
 SAMPLE_RATE = 16000  # what Whisper works with anyway
 
 
+def find_ffmpeg() -> str:
+    """PORTAL_FFMPEG, else ffmpeg/bin/ffmpeg(.exe) in the portal folder, else ffmpeg from PATH."""
+    if os.environ.get("PORTAL_FFMPEG"):
+        return os.environ["PORTAL_FFMPEG"]
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for name in ("ffmpeg.exe", "ffmpeg"):
+        p = os.path.join(here, "ffmpeg", "bin", name)
+        if os.path.isfile(p):
+            return p
+    return "ffmpeg"
+
+
 def load_audio(path: str) -> np.ndarray:
     """Unpack any file into 16 kHz mono with the external ffmpeg program."""
-    cmd = [os.environ.get("PORTAL_FFMPEG", "ffmpeg"), "-nostdin", "-loglevel", "error",
+    cmd = [find_ffmpeg(), "-nostdin", "-loglevel", "error",
            "-i", path, "-vn", "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "s16le", "-"]
     pcm = subprocess.run(cmd, capture_output=True, check=True).stdout
     return np.frombuffer(pcm, np.int16).astype(np.float32) / 32768.0
