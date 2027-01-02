@@ -5,6 +5,8 @@ package recording
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,7 +36,17 @@ func (c CommandTranscriber) Transcribe(ctx context.Context, audioPath, language 
 			prog = abs
 		}
 	}
-	out, err := exec.CommandContext(ctx, prog, args...).Output()
+	cmd := exec.CommandContext(ctx, prog, args...)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		tail := stderr.String()
+		if len(tail) > 2000 {
+			tail = tail[len(tail)-2000:]
+		}
+		err = fmt.Errorf("%w: %s", err, tail)
+	}
 	return strings.TrimSpace(string(out)), err
 }
 
@@ -85,6 +97,7 @@ func (s *Service) TranscribeFile(userID, chatID, fileID int64, language string) 
 		text, err := s.tr.Transcribe(ctx, path, language)
 		msg := "transcript:" + text
 		if err != nil || text == "" {
+			log.Printf("transcription failed (file %d): %v", fileID, err) // shown in the «Портал» window
 			msg = "transcript_failed"
 		}
 		_, _ = s.post.Post(chat.Message{ChatID: chatID, SenderID: userID, Kind: "system", Text: msg})
