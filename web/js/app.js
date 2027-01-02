@@ -6,7 +6,7 @@ const $ = (s) => document.querySelector(s);
 const state = { me: null, users: new Map(), chats: new Map(), active: null, call: null, stopLive: null };
 
 function errorText(e) {
-  return { bad_credentials: t('err_bad_credentials'), locked: t('err_locked'), forbidden: t('err_forbidden') }[e?.code] || t('err_generic');
+  return { bad_credentials: t('err_bad_credentials'), locked: t('err_locked'), forbidden: t('err_forbidden'), already_recording: t('err_already_recording') }[e?.code] || t('err_generic');
 }
 
 function fillLanguageSelects() {
@@ -101,7 +101,11 @@ function renderMessagesAgain() {
 function onEvent(e) {
   if (e.type === 'message') addMessage(e.message);
   if (e.type === 'chat') { state.chats.set(e.chat.id, e.chat); renderChatList(); }
-  if (e.type === 'recording' && e.data.chatId === state.active) $('#rec-banner').hidden = e.data.state !== 'started';
+  if (e.type === 'recording' && e.data.chatId === state.active) {
+    $('#rec-banner').hidden = e.data.state !== 'started';
+    // only the person who started the recording can stop it; others cannot start a second one
+    callEl.querySelector('.rec').disabled = e.data.state === 'started' && e.data.by !== state.me.id;
+  }
 }
 
 $('#send-form').addEventListener('submit', async (e) => {

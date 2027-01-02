@@ -46,5 +46,6 @@
  "group": "Group",
  "need_https": "Camera and microphone work only over a secure connection (https).",
  "hide_bg_on": "Hide background",
- "hide_bg_off": "Show background"
+ "hide_bg_off": "Show background",
+ "err_already_recording": "Someone in this call is already recording."
 }

@@ -46,5 +46,6 @@
  "group": "Gruppe",
  "need_https": "Kamera und Mikrofon funktionieren nur über eine sichere Verbindung (https).",
  "hide_bg_on": "Hintergrund ausblenden",
- "hide_bg_off": "Hintergrund zeigen"
+ "hide_bg_off": "Hintergrund zeigen",
+ "err_already_recording": "Jemand in diesem Anruf nimmt bereits auf."
 }

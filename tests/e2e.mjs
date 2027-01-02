@@ -96,6 +96,7 @@ try {
   await anna.click('#call .rec');
   await ben.waitForSelector('#rec-banner:not([hidden])', { timeout: 5000 });
   check('recording: other participant sees banner', true);
+  check('recording: second recording blocked for others', await ben.isDisabled('#call .rec'));
   await anna.waitForTimeout(+(process.env.REC_MS || 4000));
   await anna.click('#call .rec');
   await ben.waitForFunction(() => document.querySelector('#rec-banner').hidden, null, { timeout: 10000 });

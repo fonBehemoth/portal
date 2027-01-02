@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"portal/internal/audit"
@@ -61,10 +62,14 @@ type Service struct {
 	tr    Transcriber
 	files FilePaths
 	audit audit.Journal
+	mu    sync.Mutex
+	owner map[int64]int64 // chat -> user who is recording now (one recording per call)
 }
 
+var ErrAlreadyRecording = errors.New("already_recording")
+
 func New(mem chat.Membership, post chat.Poster, hub *chat.Hub, tr Transcriber, files FilePaths, j audit.Journal) *Service {
-	return &Service{mem, post, hub, tr, files, j}
+	return &Service{mem: mem, post: post, hub: hub, tr: tr, files: files, audit: j, owner: map[int64]int64{}}
 }
 
 // Notify tells every chat member that recording started or stopped (shown as banner + system message).
@@ -76,6 +81,21 @@ func (s *Service) Notify(userID, chatID int64, state string) error {
 		s.audit.Log(userID, "recording."+state, "", "refused_not_member", "")
 		return chat.ErrForbidden
 	}
+	s.mu.Lock()
+	cur, busy := s.owner[chatID]
+	switch {
+	case state == "started" && busy && cur != userID:
+		s.mu.Unlock()
+		return ErrAlreadyRecording
+	case state == "started":
+		s.owner[chatID] = userID
+	case state == "stopped" && busy && cur != userID:
+		s.mu.Unlock()
+		return ErrAlreadyRecording
+	default:
+		delete(s.owner, chatID)
+	}
+	s.mu.Unlock()
 	s.audit.Log(userID, "recording."+state, "", "ok", "")
 	s.hub.Broadcast(s.mem.Members(chatID), chat.Event{Type: "recording", Data: map[string]any{"chatId": chatID, "state": state, "by": userID}})
 	_, err := s.post.Post(chat.Message{ChatID: chatID, SenderID: userID, Kind: "system", Text: "recording_" + state})

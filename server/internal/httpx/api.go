@@ -129,6 +129,10 @@ func writeErr(w http.ResponseWriter, code int, msg string) {
 }
 
 func fail(w http.ResponseWriter, err error) {
+	if errors.Is(err, recording.ErrAlreadyRecording) {
+		writeErr(w, http.StatusConflict, "already_recording")
+		return
+	}
 	if errors.Is(err, chat.ErrForbidden) {
 		writeErr(w, http.StatusForbidden, "forbidden")
 		return
